@@ -1,0 +1,15 @@
+# Local model weights (keep only the directory placeholders)
+models/*
+!models/.gitkeep
+!models/README.md
+
+# Local overrides & runtime state
+.env
+presets.ini
+.run/
+*.log
+
+# OS / editor noise
+.DS_Store
+__pycache__/
+*.pyc

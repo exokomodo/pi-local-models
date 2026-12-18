@@ -97,14 +97,25 @@ def fetch_models_from_server(
         inputs = [m for m in raw_inputs if m in ("text", "image")] or ["text"]
 
         native_ctx = int(item.get("context_length") or 0)
-        if ctx_limit > 0 and native_ctx > 0:
-            context_window = min(native_ctx, ctx_limit)
-        elif ctx_limit > 0:
-            context_window = ctx_limit
+        arg_ctx = 0
+        status_args = (item.get("status") or {}).get("args") or []
+        for idx, arg in enumerate(status_args):
+            if arg in ("-c", "--ctx-size") and idx + 1 < len(status_args):
+                try:
+                    arg_ctx = int(status_args[idx + 1])
+                except ValueError:
+                    pass
+                break
+
+        effective_limit = arg_ctx if arg_ctx > 0 else ctx_limit
+        if effective_limit > 0 and native_ctx > 0:
+            context_window = min(native_ctx, effective_limit)
+        elif effective_limit > 0:
+            context_window = effective_limit
         elif native_ctx > 0:
             context_window = native_ctx
         else:
-            context_window = 16384
+            context_window = 40960
 
         max_tokens = min(8192, max(1024, context_window // 2))
         models.append(
@@ -132,7 +143,7 @@ def scan_models_offline(models_dir: Path, ctx_limit: int) -> list[dict[str, Any]
     if not models_dir.exists():
         return []
 
-    context_window = ctx_limit if ctx_limit > 0 else 16384
+    context_window = ctx_limit if ctx_limit > 0 else 40960
     max_tokens = min(8192, max(1024, context_window // 2))
     discovered: list[dict[str, Any]] = []
 
@@ -265,7 +276,7 @@ def main() -> int:
 
     host = get_cfg("HOST", "127.0.0.1", dotenv)
     port = get_cfg("PORT", "8080", dotenv)
-    ctx_size = int(get_cfg("CTX_SIZE", "16384", dotenv) or "0")
+    ctx_size = int(get_cfg("CTX_SIZE", "40960", dotenv) or "0")
     provider_id = get_cfg("PROVIDER_ID", "local-llama", dotenv)
     provider_name = get_cfg("PROVIDER_NAME", "Local llama.cpp", dotenv)
     api_key = get_cfg("API_KEY", "llama-local", dotenv)

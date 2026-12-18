@@ -69,8 +69,9 @@ make status
 
 ## How It Works
 
-1. **`scripts/start.sh`** launches `llama-server --models-dir ./models --models-max 1 --jinja --host 127.0.0.1 --port 8080 -ngl 999 -c 16384`.
+1. **`scripts/start.sh`** launches `llama-server --models-dir ./models --models-max 1 --jinja --host 127.0.0.1 --port 8080 -ngl 999 -np 1 -fa on -ctk q8_0 -ctv q8_0 -c 40960`.
    - `--jinja` enables chat templates and tool calling for coding agents.
+   - `-fa on -ctk q8_0 -ctv q8_0 -np 1` enables Flash Attention and 8-bit KV cache quantization on a single slot so **40K context** (enough for T3 Code's system prompt, MCP tools, and multi-turn threads) fits comfortably in 16 GB RAM.
    - `--models-max 1` keeps at most one model resident in memory at a time (safe for 16 GB laptops).
    - No `-m` flag is passed, so `llama-server` runs in router mode and exposes every discovered model via `GET /v1/models`.
 2. **`scripts/sync-pi.py`** queries `http://127.0.0.1:8080/v1/models` and safely merges a `local-llama` provider entry into `~/.pi/agent/models.json` **without touching any of your other providers**.
@@ -97,7 +98,9 @@ make status
 Copy `.env.example` to `.env` to customize:
 
 - `MODELS_DIR` — Point at an external SSD or existing archive folder instead of `./models`.
-- `CTX_SIZE` — Context window per model (default `16384`; `32768` works well on 24–32 GB+ machines; `0` uses each model's native context).
+- `CTX_SIZE` — Context window per model (default `40960` for agent/T3 Code prompts; `65536` works well for hybrid models like `Qwen3.5-9B` or 24–32 GB+ machines; `0` uses each model's native context).
+- `FLASH_ATTN` / `KV_CACHE_TYPE` — Defaults to `on` / `q8_0` to halve KV cache RAM usage.
+- `PARALLEL` — Parallel request slots (default `1` so the full `CTX_SIZE` goes to your active session).
 - `MODELS_MAX` — Number of models kept loaded simultaneously (default `1`).
 - `PORT` / `HOST` — Defaults to `127.0.0.1:8080` (local-only).
 - `PRESET_FILE` — Optional `llama.cpp` INI presets for per-model context sizes and sampling defaults (see [`presets.example.ini`](./presets.example.ini)).

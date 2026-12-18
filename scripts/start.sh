@@ -26,9 +26,12 @@ fi
 HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-8080}"
 MODELS_DIR="${MODELS_DIR:-$REPO_ROOT/models}"
-CTX_SIZE="${CTX_SIZE:-16384}"
+CTX_SIZE="${CTX_SIZE:-40960}"
 GPU_LAYERS="${GPU_LAYERS:-999}"
 MODELS_MAX="${MODELS_MAX:-1}"
+PARALLEL="${PARALLEL:-1}"
+FLASH_ATTN="${FLASH_ATTN:-on}"
+KV_CACHE_TYPE="${KV_CACHE_TYPE:-q8_0}"
 SLEEP_IDLE_SECONDS="${SLEEP_IDLE_SECONDS:-0}"
 PRESET_FILE="${PRESET_FILE:-}"
 PROVIDER_ID="${PROVIDER_ID:-local-llama}"
@@ -114,7 +117,16 @@ CMD=(
   --host "$HOST"
   --port "$PORT"
   -ngl "$GPU_LAYERS"
+  -np "$PARALLEL"
 )
+
+if [[ -n "$FLASH_ATTN" ]]; then
+  CMD+=(-fa "$FLASH_ATTN")
+fi
+
+if [[ -n "$KV_CACHE_TYPE" ]]; then
+  CMD+=(-ctk "$KV_CACHE_TYPE" -ctv "$KV_CACHE_TYPE")
+fi
 
 if [[ "$CTX_SIZE" != "0" ]]; then
   CMD+=(-c "$CTX_SIZE")
@@ -151,7 +163,7 @@ wait_for_health() {
 
 echo "Starting llama-server router on http://$HOST:$PORT"
 echo "  MODELS_DIR : $MODELS_DIR"
-echo "  CTX_SIZE   : $CTX_SIZE (GPU_LAYERS=$GPU_LAYERS, MODELS_MAX=$MODELS_MAX)"
+echo "  CTX_SIZE   : $CTX_SIZE (GPU_LAYERS=$GPU_LAYERS, MODELS_MAX=$MODELS_MAX, NP=$PARALLEL, FA=$FLASH_ATTN, KV=$KV_CACHE_TYPE)"
 
 if [[ "$DAEMON" -eq 1 ]]; then
   nohup "${CMD[@]}" > "$LOG_FILE" 2>&1 &
